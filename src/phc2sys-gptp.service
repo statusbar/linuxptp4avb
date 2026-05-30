@@ -1,0 +1,20 @@
+[Unit]
+Description=PTP hardware clock <-> system clock sync (phc2sys, paired with gptp.service)
+Documentation=man:phc2sys
+After=gptp.service
+BindsTo=gptp.service
+ConditionPathExists=/usr/sbin/phc2sys
+ConditionPathExists=/etc/linuxptp/gPTP.cfg
+
+[Service]
+Type=simple
+# -a: auto-discover ports via ptp4l's UDS, copy PHC <-> CLOCK_REALTIME
+#     in the direction implied by ptp4l's current port state.
+# -r: allow CLOCK_REALTIME to be one end of the sync (without it, auto
+#     mode refuses to touch the system clock).
+ExecStart=/usr/sbin/phc2sys -f /etc/linuxptp/gPTP.cfg -a -r
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

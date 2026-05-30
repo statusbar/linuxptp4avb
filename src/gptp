@@ -1,0 +1,9 @@
+# Defaults for gptp.service (linuxptp4avb package).
+# Edit this file to change interface / step threshold; survives upgrades.
+
+# Network interface ptp4l should bind to.
+PTP_INTERFACE=eth0
+
+# step_threshold passed to ptp4l (seconds).
+# If the offset exceeds this, the clock is stepped instead of slewed.
+STEP_THRESHOLD=1.0
