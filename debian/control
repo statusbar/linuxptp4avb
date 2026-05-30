@@ -1,0 +1,18 @@
+Source: linuxptp4avb
+Section: net
+Priority: optional
+Maintainer: Jeff Koftinoff <jeff.koftinoff@statusbar.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: linuxptp4avb
+Architecture: all
+Depends: linuxptp,
+         ${misc:Depends}
+Description: gPTP (802.1AS) profile configuration for linuxptp
+ Ships a systemd service (gptp.service), a ptp4l configuration
+ implementing the IEEE 802.1AS gPTP profile, and an
+ /etc/default/gptp file selecting the network interface and
+ step threshold. Depends on the upstream linuxptp package
+ for the ptp4l binary.

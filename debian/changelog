@@ -1,0 +1,13 @@
+linuxptp4avb (0.2.0) trixie; urgency=medium
+
+  * Add phc2sys-gptp.service: pairs with gptp.service to sync
+    CLOCK_REALTIME from the gPTP-locked PHC ('-a -r' in auto mode).
+    BindsTo gptp.service so it follows ptp4l's lifecycle.
+
+ -- Jeff Koftinoff <jeff.koftinoff@statusbar.com>  Tue, 26 May 2026 21:30:00 +0000
+
+linuxptp4avb (0.1.0) trixie; urgency=medium
+
+  * Initial release.
+
+ -- Jeff Koftinoff <jeff.koftinoff@statusbar.com>  Mon, 25 May 2026 00:00:00 +0000
