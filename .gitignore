@@ -1,0 +1,15 @@
+# Debian build artifacts (left in the parent directory by dpkg-buildpackage)
+# Inside the source tree, debhelper drops files we don't want to track:
+debian/.debhelper/
+debian/debhelper-build-stamp
+debian/files
+debian/linuxptp4avb/
+debian/linuxptp4avb.substvars
+debian/*.log
+
+# Local deb-output directory used by build.sh
+/deb-output/
+
+# Editor noise
+*~
+.*.swp
