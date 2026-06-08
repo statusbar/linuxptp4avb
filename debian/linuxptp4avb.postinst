@@ -1,0 +1,25 @@
+#!/bin/sh
+# postinst for linuxptp4avb
+set -e
+
+if [ "$1" = "configure" ]; then
+    # The rig moved to a decoupled clock design: the PHC stays on the local
+    # gPTP grandmaster and CLOCK_REALTIME is disciplined to GPS by chrony --
+    # phc2sys no longer syncs CLOCK_REALTIME from the PHC. Tear down any
+    # phc2sys-gptp from <= 0.2.0 so it can't fight chrony. Idempotent.
+    #
+    # Use a CLEAN `systemctl stop` (not pkill): the old unit had
+    # Restart=on-failure, so killing the process directly just respawns it,
+    # whereas a clean stop does not. systemd can still stop an active unit by
+    # name even after the unit file was removed during unpack. Stop both before
+    # and after the daemon-reload to cover the reload dropping the unit state.
+    systemctl stop phc2sys-gptp.service >/dev/null 2>&1 || true
+    systemctl disable phc2sys-gptp.service >/dev/null 2>&1 || true
+    rm -f /etc/systemd/system/multi-user.target.wants/phc2sys-gptp.service
+    systemctl daemon-reload >/dev/null 2>&1 || true
+    systemctl stop phc2sys-gptp.service >/dev/null 2>&1 || true
+fi
+
+#DEBHELPER#
+
+exit 0

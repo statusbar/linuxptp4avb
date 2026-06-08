@@ -9,6 +9,7 @@ Rules-Requires-Root: no
 Package: linuxptp4avb
 Architecture: all
 Depends: linuxptp,
+         chrony,
          ${misc:Depends}
 Description: gPTP (802.1AS) profile configuration for linuxptp
  Ships a systemd service (gptp.service), a ptp4l configuration
@@ -16,3 +17,9 @@ Description: gPTP (802.1AS) profile configuration for linuxptp
  /etc/default/gptp file selecting the network interface and
  step threshold. Depends on the upstream linuxptp package
  for the ptp4l binary.
+ .
+ The PHC (/dev/ptp0) is disciplined to the local gPTP grandmaster by
+ ptp4l and is used as the AVTP media timebase. CLOCK_REALTIME is left
+ to chrony (depended on here), which disciplines it to GPS via the site
+ NTP server -- the PHC and CLOCK_REALTIME are intentionally decoupled
+ (no phc2sys). See avb/docs/GPS_MEDIA_CLOCK.md.

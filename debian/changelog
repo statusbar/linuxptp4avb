@@ -1,3 +1,31 @@
+linuxptp4avb (0.3.2) trixie; urgency=medium
+
+  * postinst: tear down orphaned phc2sys with a CLEAN `systemctl stop`
+    instead of pkill -- pkill looked like a failure and tripped the old
+    unit's Restart=on-failure, respawning it. systemctl stop an active unit
+    by name still works after the unit file was removed during unpack.
+
+ -- Jeff Koftinoff <jeff.koftinoff@statusbar.com>  Mon, 08 Jun 2026 14:20:00 +0000
+
+linuxptp4avb (0.3.1) trixie; urgency=medium
+
+  * postinst: also pkill a running phc2sys (the 0.2.0->0.3.x upgrade removes
+    the unit file during unpack, so `systemctl stop` can't reach the still-
+    running process by unit name -- it was left orphaned-but-active).
+
+ -- Jeff Koftinoff <jeff.koftinoff@statusbar.com>  Mon, 08 Jun 2026 14:10:00 +0000
+
+linuxptp4avb (0.3.0) trixie; urgency=medium
+
+  * Decoupled clock design: drop phc2sys-gptp.service. The PHC stays on
+    the local gPTP grandmaster (AVTP media timebase) and CLOCK_REALTIME
+    is disciplined to GPS by chrony via the site NTP server -- the two
+    clocks are intentionally decoupled. See avb/docs/GPS_MEDIA_CLOCK.md.
+  * Depend on chrony (provides CLOCK_REALTIME = GPS).
+  * postinst disables/stops any phc2sys-gptp.service from <= 0.2.0.
+
+ -- Jeff Koftinoff <jeff.koftinoff@statusbar.com>  Mon, 08 Jun 2026 08:00:00 +0000
+
 linuxptp4avb (0.2.0) trixie; urgency=medium
 
   * Add phc2sys-gptp.service: pairs with gptp.service to sync
