@@ -1,3 +1,34 @@
+linuxptp4avb (0.4.1) trixie; urgency=medium
+
+  * gPTP-AVB.cfg: set clientOnly=1 (hard never-grandmaster) instead of relying on
+    priority1/2=254. The priority-only approach was proven non-viable on the Pi5
+    fleet: without clientOnly, ptp4l assumes the GM role on the announce-receipt
+    timeout at startup, and the macb NIC then faults trying to TX Sync as GM
+    ("send sync failed" -> MASTER->FAULTY flap). clientOnly=1 keeps the node a
+    clean SLAVE to the local switch GM. priority1/2=254 retained as defence in
+    depth.
+
+ -- Jeff Koftinoff <jeff.koftinoff@statusbar.com>  Sun, 14 Jun 2026 19:00:00 +0000
+
+linuxptp4avb (0.4.0) trixie; urgency=medium
+
+  * Rename the shipped ptp4l profile /etc/linuxptp/gPTP.cfg ->
+    /etc/linuxptp/gPTP-AVB.cfg. The generic name shadowed linuxptp's own
+    upstream example (shipped at /usr/share/doc/linuxptp/configs/gPTP.cfg) and
+    did not signal that this profile disciplines ONLY the PHC and never
+    CLOCK_REALTIME. gptp.service now references the new path; the old conffile
+    is removed on upgrade via dpkg-maintscript-helper rm_conffile.
+  * gPTP-AVB.cfg: add a header documenting the decoupled clock design (ptp4l ->
+    PHC = gPTP media timebase; chrony -> CLOCK_REALTIME <- GPS; no phc2sys).
+  * README: drop the stale phc2sys-gptp.service description (the service was
+    removed in 0.3.0) and document the current decoupled design.
+  * gPTP-AVB.cfg: lower the GM preference from priority1/2 248 -> 254 so the node
+    is almost never selected as grandmaster (last-resort backup only); the local
+    AVB switch should win BMCA. Still grandmaster-capable (gmCapable 1); for a
+    hard never-GM node use clientOnly=1.
+
+ -- Jeff Koftinoff <jeff.koftinoff@statusbar.com>  Sun, 14 Jun 2026 18:00:00 +0000
+
 linuxptp4avb (0.3.2) trixie; urgency=medium
 
   * postinst: tear down orphaned phc2sys with a CLEAN `systemctl stop`

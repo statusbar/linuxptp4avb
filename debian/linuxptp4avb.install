@@ -1,2 +1,2 @@
-src/gPTP.cfg     etc/linuxptp/
+src/gPTP-AVB.cfg etc/linuxptp/
 src/gptp         etc/default/

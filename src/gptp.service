@@ -4,12 +4,12 @@ Documentation=man:ptp4l
 After=network-online.target
 Wants=network-online.target
 ConditionPathExists=/usr/sbin/ptp4l
-ConditionPathExists=/etc/linuxptp/gPTP.cfg
+ConditionPathExists=/etc/linuxptp/gPTP-AVB.cfg
 
 [Service]
 Type=simple
 EnvironmentFile=/etc/default/gptp
-ExecStart=/usr/sbin/ptp4l -f /etc/linuxptp/gPTP.cfg --step_threshold ${STEP_THRESHOLD} -i ${PTP_INTERFACE}
+ExecStart=/usr/sbin/ptp4l -f /etc/linuxptp/gPTP-AVB.cfg --step_threshold ${STEP_THRESHOLD} -i ${PTP_INTERFACE}
 Restart=on-failure
 RestartSec=2
 
