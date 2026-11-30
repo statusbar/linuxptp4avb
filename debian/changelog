@@ -1,3 +1,17 @@
+linuxptp4avb (0.4.2) trixie; urgency=medium
+
+  * gPTP-AVB.cfg: grandmaster capable. clientOnly is no longer set and
+    priority1 is 248, the default Milan v1.3 4.2.6.2.1 gives a grandmaster
+    capable device (a Talker is one, 4.3.1.1). BMCA picks the grandmaster;
+    a switch with a better priority1 still wins.
+  * gPTP-AVB.cfg: neighborPropDelayThresh 900 ns (was 16000). Milan v1.3
+    4.2.6.1.1 sets 800 ns on copper; the Pi 5 links measure 242 to 326 ns.
+  * gPTP-AVB.cfg: the comment that said the macb NIC cannot timestamp Sync
+    is corrected: it drops the TX timestamp of frames under 60 octets,
+    which a standard Sync frame (58) is.
+
+ -- Jeff Koftinoff <jeff.koftinoff@statusbar.com>  Mon, 30 Nov 2026 02:30:00 +0000
+
 linuxptp4avb (0.4.1) trixie; urgency=medium
 
   * gPTP-AVB.cfg: set clientOnly=1 (hard never-grandmaster) instead of relying on
