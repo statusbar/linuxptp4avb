@@ -1,8 +1,11 @@
 [Unit]
 Description=PTP gPTP profile (802.1AS) via ptp4l
 Documentation=man:ptp4l
-After=network-online.target
-Wants=network-online.target
+# Not network-online: ptp4l needs its link, not an IP address, and a link
+# with no DHCP server (a cable straight to a computer) holds network-online
+# back until NetworkManager-wait-online times out. Restart=on-failure covers
+# an interface that is not there yet.
+After=network.target
 ConditionPathExists=/usr/sbin/ptp4l
 ConditionPathExists=/etc/linuxptp/gPTP-AVB.cfg
 

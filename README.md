@@ -43,7 +43,7 @@ versions ≤ 0.2.0 so it can't fight chrony for `CLOCK_REALTIME`.
 
 On a Debian Trixie (or compatible) host:
 
-    sudo apt install ./deb-output/linuxptp4avb_0.4.2_all.deb
+    sudo apt install ./deb-output/linuxptp4avb_0.4.3_all.deb
 
 This automatically:
 

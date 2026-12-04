@@ -1,3 +1,12 @@
+linuxptp4avb (0.4.3) trixie; urgency=medium
+
+  * gptp.service orders after network.target, not network-online.target:
+    ptp4l needs its link, not an IP address. On a link with no DHCP server
+    (a cable straight to a computer) network-online waited out
+    NetworkManager-wait-online, about a minute, before ptp4l started.
+
+ -- Jeff Koftinoff <jeff.koftinoff@statusbar.com>  Fri, 04 Dec 2026 00:00:00 +0000
+
 linuxptp4avb (0.4.2) trixie; urgency=medium
 
   * gPTP-AVB.cfg: grandmaster capable. clientOnly is no longer set and
