@@ -1,20 +1,20 @@
 # linuxptp4avb
 
-A Debian package that wraps the upstream `linuxptp` package with a ready-to-run
-IEEE 802.1AS gPTP profile: a `gptp.service` systemd unit running `ptp4l`, the
-`gPTP-AVB.cfg` ptp4l configuration, and an `/etc/default/gptp` EnvironmentFile so
-the interface and step threshold are configurable per host.
+A Debian package that runs ptp4l as an IEEE 802.1AS (gPTP) port for AVB.
+It ships `gptp.service`, the profile `/etc/linuxptp/gPTP-AVB.cfg`, and
+`/etc/default/gptp` for the interface and step threshold.
 
-**Decoupled clock design (important).** `ptp4l` disciplines **only the NIC PHC**
-(`/dev/ptp0`) to the local gPTP grandmaster — the AVB network switch — which is
-the AVTP media timebase. It does **not** touch `CLOCK_REALTIME`, and this package
-ships **no `phc2sys`**. `CLOCK_REALTIME` is owned solely by **chrony** (a package
-dependency), locked to the site **GPS** (e.g. a TimeMachines TM2000B) via the
-local NTP server. The PHC (gPTP, switch epoch) and `CLOCK_REALTIME` (GPS/UTC
-epoch) are intentionally kept independent — the correct behaviour when locking to
-a local gPTP grandmaster whose epoch is not UTC. See the umbrella
-[`docs/MEDIA_CLOCK_TIMING.md`](../docs/MEDIA_CLOCK_TIMING.md) and
-[`avb/docs/GPS_MEDIA_CLOCK.md`](../avb/docs/GPS_MEDIA_CLOCK.md).
+- The profile can act as grandmaster at a low priority (priority1 248), so
+  a node follows any better grandmaster and serves time when there is none.
+- ptp4l steers only the network card's clock (the PHC). The system clock is
+  left to the NTP daemon this package depends on (chrony), and no phc2sys
+  runs.
+
+Build with `./build.sh` on Debian, or with `scripts/container-build.sh`
+under podman. Install with
+`sudo apt install ./deb-output/linuxptp4avb_<ver>_all.deb`.
+
+Read next: [Configure](#configure), [Migration](#migration).
 
 > Portions of this repository were developed with assistance from Claude,
 > an AI model by Anthropic. The underlying ptp4l binary is upstream linuxptp
@@ -24,11 +24,56 @@ a local gPTP grandmaster whose epoch is not UTC. See the umbrella
 > implementations, and engineering judgments are my own, and any errors are mine
 > alone.
 
+## Two clocks, kept apart
+
+`ptp4l` disciplines **only the NIC PHC** (`/dev/ptp0`) to the gPTP
+grandmaster that the best master clock algorithm (BMCA) picks: usually the
+AVB switch, or another device with a better priority1, or this node when it
+hears nothing better. The PHC is the AVTP media timebase. ptp4l does **not**
+touch `CLOCK_REALTIME`, and this package ships **no `phc2sys`**.
+`CLOCK_REALTIME` is owned by **chrony** (a package dependency), which you
+point at the site's GPS-locked NTP server. The PHC (gPTP epoch) and
+`CLOCK_REALTIME` (GPS/UTC epoch) are kept independent on purpose: a local
+gPTP grandmaster's epoch is often not UTC.
+
+The design, the clock map and how the AVB entity reconciles the two clocks
+are in the avb repository's `docs/GPS_MEDIA_CLOCK.md`
+([`../avb/docs/GPS_MEDIA_CLOCK.md`](../avb/docs/GPS_MEDIA_CLOCK.md) in an
+umbrella checkout). avb's `docs/LINUXPTP.md` covers ptp4l settings and how
+statusbar reads grandmaster state from ptp4l.
+
+### Grandmaster capable
+
+The profile sets `gmCapable 1`, `priority1 248` and `priority2 254`. Milan
+v1.3 (4.3.1.1) has every Talker grandmaster capable, and 248 is the default
+priority1 it gives such a device (4.2.6.2.1). A switch or device with a
+better (lower) priority1 wins the BMCA. At startup, before the first
+Announce arrives, the node may take the role for a few seconds and hand it
+over at that Announce.
+
+Sending Sync as grandmaster needs a TX timestamp on a 58-octet frame. The
+Raspberry Pi 5's macb driver drops the TX timestamp of any frame shorter
+than 60 octets unless it is patched; the statusbar rtkernel variant
+`6.12.90-nohzfull-rt+` carries the patch. On an unpatched kernel ptp4l
+faults as grandmaster ("send sync failed").
+
+`neighborPropDelayThresh` is 900 ns (Milan sets 800 ns on copper). The Pi 5
+links measure 242 to 326 ns.
+
+### Why gptp.service starts after network.target
+
+ptp4l needs its link, not an IP address, so the unit orders after
+`network.target`. It used to order after `network-online.target`, and on a
+link with no DHCP server (a cable straight to a computer) that target waits
+out NetworkManager-wait-online: in one boot test ptp4l started 119 s after
+NetworkManager. If the interface is not there yet when ptp4l starts,
+`Restart=on-failure` (every 2 s) retries until it is.
+
 ## What it ships
 
 | Path | Type | Notes |
 |---|---|---|
-| `/usr/lib/systemd/system/gptp.service` | systemd unit | Runs `ptp4l -f /etc/linuxptp/gPTP-AVB.cfg -i $PTP_INTERFACE`. Type=simple, restarts on failure. Enabled+started on install. |
+| `/usr/lib/systemd/system/gptp.service` | systemd unit | Runs `ptp4l -f /etc/linuxptp/gPTP-AVB.cfg --step_threshold $STEP_THRESHOLD -i $PTP_INTERFACE`, after `network.target`. Type=simple, restarts on failure. Enabled+started on install. |
 | `/etc/linuxptp/gPTP-AVB.cfg` | conffile | 802.1AS ptp4l profile. **Disciplines only the PHC, never `CLOCK_REALTIME`.** Named to avoid confusion with linuxptp's own example `gPTP.cfg` under `/usr/share/doc`. |
 | `/etc/default/gptp` | conffile | `PTP_INTERFACE`, `STEP_THRESHOLD` |
 
@@ -43,18 +88,18 @@ versions ≤ 0.2.0 so it can't fight chrony for `CLOCK_REALTIME`.
 
 On a Debian Trixie (or compatible) host:
 
-    sudo apt install ./deb-output/linuxptp4avb_0.4.3_all.deb
+    sudo apt install ./deb-output/linuxptp4avb_<ver>_all.deb
 
 This automatically:
 
 - pulls in `linuxptp` and `chrony` as dependencies,
 - enables and starts `gptp.service`.
 
-The result: `ptp4l` locks the PHC to the gPTP grandmaster on the network (the AVB
-switch); chrony — configured separately — locks `CLOCK_REALTIME` to GPS. The two
-clocks stay decoupled; the AVB audio entity reconciles them (gPTP timestamps,
-GPS-derived media frequency). See `docs/MEDIA_CLOCK_TIMING.md` for the chrony and
-entity side.
+The result: `ptp4l` locks the PHC to the gPTP grandmaster on the network, or
+serves as grandmaster when there is no better one; chrony, configured
+separately, locks `CLOCK_REALTIME` to GPS. The two clocks stay decoupled; the
+AVB audio entity reconciles them (gPTP timestamps, GPS-derived media
+frequency). avb's `docs/GPS_MEDIA_CLOCK.md` covers the chrony and entity side.
 
 ## Migration
 
@@ -100,8 +145,27 @@ On Debian/Ubuntu with `build-essential debhelper devscripts lintian` installed:
 
 The `.deb` lands in `deb-output/`.
 
-If you're not on a Debian host, do the build inside a throwaway Trixie
-container:
+If you're not on a Debian host, build in a container:
+
+    scripts/container-build.sh
+
+It builds a Debian builder image from `Containerfile` (once), mounts the
+tree read-only, runs `dpkg-buildpackage`, and puts the `.deb`, `.buildinfo`
+and `.changes` in `DEB_OUTPUT`, by default `deb-output/` in the directory
+above this tree (the umbrella's `deb-output/` in an umbrella checkout; the
+umbrella's `container-build.sh` runs this script). Environment variables:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `CONTAINER_ENGINE` | `podman` | container engine to run |
+| `DEBIAN_VERSION` | `trixie` | Debian release of the builder image |
+| `TARGET_PLATFORM` | `linux/arm64` | container platform; another architecture needs qemu-user-static registered |
+| `DEB_OUTPUT` | `<parent>/deb-output` | where the package lands |
+
+The package is `Architecture: all`, so the platform only picks the builder
+image.
+
+Or do it by hand in a throwaway Trixie container:
 
     podman run --rm -it -v "$PWD:/work" -w /work debian:trixie bash -c '
         apt-get update -qq &&
