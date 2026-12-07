@@ -7,6 +7,9 @@ It ships `gptp.service`, the profile `/etc/linuxptp/gPTP-AVB.cfg`,
 
 - The profile can act as grandmaster at a low priority (priority1 248), so
   a node follows any better grandmaster and serves time when there is none.
+- A link where more than one gPTP port answers Pdelay (a second ptp4l on
+  the interface, say) silences this node's Pdelay requests for 5 minutes,
+  as Milan v1.3 4.2.6.2.5 asks, or until the link toggles.
 - ptp4l steers only the network card's clock (the PHC). The system clock is
   left to the NTP daemon this package depends on (chrony), and no phc2sys
   runs.

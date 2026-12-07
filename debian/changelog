@@ -1,3 +1,13 @@
+linuxptp4avb (0.4.5) trixie; urgency=medium
+
+  * gPTP-AVB.cfg: fault_badpeernet_interval 300 (Milan v1.3 4.2.6.2.5).
+    After multiple Pdelay responses to three successive requests, ptp4l
+    now stops sending Pdelay requests for 5 minutes, or until the link
+    toggles, where the upstream default held off 16 s. Two gPTP ports
+    answering on one link now silence this one for 5 minutes.
+
+ -- Jeff Koftinoff <jeff.koftinoff@statusbar.com>  Sun, 06 Dec 2026 00:00:00 +0000
+
 linuxptp4avb (0.4.4) trixie; urgency=medium
 
   * gptp@.service: a ptp4l on each further interface, for an AVB entity
