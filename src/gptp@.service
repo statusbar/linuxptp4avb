@@ -1,0 +1,29 @@
+[Unit]
+Description=PTP gPTP profile (802.1AS) via ptp4l on %I
+Documentation=man:ptp4l
+# One gPTP end station per network interface: an entity on two AVB
+# networks runs a ptp4l on each (Milan v1.3 8.3.4), gptp.service on
+# PTP_INTERFACE and this unit on each further one, e.g. gptp@eth1. Each
+# instance is its own ptp4l process with its own management sockets,
+# never a second port of the first: two ports of one ptp4l would make it
+# a boundary clock between the two networks.
+After=network.target
+ConditionPathExists=/usr/sbin/ptp4l
+ConditionPathExists=/etc/linuxptp/gPTP-AVB.cfg
+
+[Service]
+Type=simple
+Environment=STEP_THRESHOLD=1.0
+# STEP_THRESHOLD as gptp.service has it, unless the instance's own file
+# says otherwise; PTP_INTERFACE is read only for the check below.
+EnvironmentFile=-/etc/default/gptp
+EnvironmentFile=-/etc/default/gptp-%I
+# A second ptp4l on the interface gptp.service already runs on would
+# answer Pdelay beside it and make both fault: that instance is skipped.
+ExecCondition=/bin/sh -c 'test "$$PTP_INTERFACE" != "%I"'
+ExecStart=/usr/sbin/ptp4l -f /etc/linuxptp/gPTP-AVB.cfg --step_threshold ${STEP_THRESHOLD} -i %I --uds_address /var/run/ptp4l-%I --uds_ro_address /var/run/ptp4l-%I-ro
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

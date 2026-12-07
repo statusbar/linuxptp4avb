@@ -1,8 +1,9 @@
 # linuxptp4avb
 
 A Debian package that runs ptp4l as an IEEE 802.1AS (gPTP) port for AVB.
-It ships `gptp.service`, the profile `/etc/linuxptp/gPTP-AVB.cfg`, and
-`/etc/default/gptp` for the interface and step threshold.
+It ships `gptp.service`, the profile `/etc/linuxptp/gPTP-AVB.cfg`,
+`/etc/default/gptp` for the interface and step threshold, and
+`gptp@.service` for a ptp4l on each further interface.
 
 - The profile can act as grandmaster at a low priority (priority1 248), so
   a node follows any better grandmaster and serves time when there is none.
@@ -75,6 +76,7 @@ NetworkManager. If the interface is not there yet when ptp4l starts,
 |---|---|---|
 | `/usr/lib/systemd/system/gptp.service` | systemd unit | Runs `ptp4l -f /etc/linuxptp/gPTP-AVB.cfg --step_threshold $STEP_THRESHOLD -i $PTP_INTERFACE`, after `network.target`. Type=simple, restarts on failure. Enabled+started on install. |
 | `/etc/linuxptp/gPTP-AVB.cfg` | conffile | 802.1AS ptp4l profile. **Disciplines only the PHC, never `CLOCK_REALTIME`.** Named to avoid confusion with linuxptp's own example `gPTP.cfg` under `/usr/share/doc`. |
+| `/usr/lib/systemd/system/gptp@.service` | systemd template | One more ptp4l per instance interface, `gptp@eth1` for `eth1`, with its own management sockets (`/var/run/ptp4l-eth1`, `/var/run/ptp4l-eth1-ro`). Installed, never enabled or started on install. See [A second interface](#a-second-interface). |
 | `/etc/default/gptp` | conffile | `PTP_INTERFACE`, `STEP_THRESHOLD` |
 
 There is **no** `phc2sys-gptp.service` — it was removed in 0.3.0. The package's
@@ -136,6 +138,28 @@ your edits survive upgrades (you'll be prompted on conflict).
 **Do not add `phc2sys` to discipline `CLOCK_REALTIME` from this PHC** — that
 re-couples the clocks and silently defeats the GPS-frequency media clock. Let
 chrony own `CLOCK_REALTIME`.
+
+## A second interface
+
+An AVB entity on two networks (Milan v1.3 Section 8) is a gPTP end
+station on each (8.3.4): one ptp4l per interface, each steering its own
+NIC's PHC. `gptp.service` runs the one on `PTP_INTERFACE`; enable an
+instance of the template for each further interface:
+
+    sudo systemctl enable --now gptp@eth1
+
+Each instance is its own ptp4l process, never a second port of the first:
+two ports of one ptp4l would make it a boundary clock joining the two
+networks. Its management sockets carry the interface name, so pmc reaches
+it with `pmc -u -s /var/run/ptp4l-eth1 'GET PORT_DATA_SET'`.
+
+An instance takes `STEP_THRESHOLD` from `/etc/default/gptp`, unless
+`/etc/default/gptp-<interface>` (not shipped) sets its own. An instance
+on the interface `gptp.service` already runs on is skipped (its
+ExecCondition fails), since two ptp4l on one interface answer each
+other's Pdelay and both fault.
+
+The NIC needs hardware timestamps and a PHC, as `PTP_INTERFACE`'s does.
 
 ## Build
 

@@ -4,3 +4,6 @@
 
 override_dh_installsystemd:
 	dh_installsystemd --name=gptp
+	# The template is installed, never enabled or started: an instance is
+	# enabled by name for each further interface (gptp@eth1).
+	dh_installsystemd --name=gptp@ --no-enable --no-start

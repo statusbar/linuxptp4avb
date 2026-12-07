@@ -1,3 +1,16 @@
+linuxptp4avb (0.4.4) trixie; urgency=medium
+
+  * gptp@.service: a ptp4l on each further interface, for an AVB entity
+    on two networks (Milan v1.3 8.3.4: one gPTP end station per
+    interface). gptp@eth1 runs ptp4l on eth1 with the same profile and
+    its own management sockets, /var/run/ptp4l-eth1 and
+    /var/run/ptp4l-eth1-ro. STEP_THRESHOLD comes from /etc/default/gptp
+    unless /etc/default/gptp-<interface> sets it. An instance on the
+    interface gptp.service runs on is skipped. Installed, never enabled
+    or started by the package.
+
+ -- Jeff Koftinoff <jeff.koftinoff@statusbar.com>  Sun, 06 Dec 2026 00:00:00 +0000
+
 linuxptp4avb (0.4.3) trixie; urgency=medium
 
   * gptp.service orders after network.target, not network-online.target:
