@@ -1,3 +1,21 @@
+linuxptp4avb (0.4.7) trixie; urgency=medium
+
+  * linuxptp/: the tree builds a variant of Debian's linuxptp package,
+    4.2-1+statusbar1: Debian's source package with the patches of
+    linuxptp/patches. It is still named linuxptp, installs in place of
+    Debian's, and provides linuxptp-statusbar (= 1).
+  * The patch adds two ptp4l port options, both off by default:
+    pdelay_multiple_resp_limit and pdelay_multiple_resp_tolerated.
+  * gPTP-AVB.cfg sets both. Pdelay requests cease at the third request
+    in a row answered more than once, by its own count now, and until
+    then the port stays asCapable: Announce goes on through one and two
+    doubled exchanges (Avnu gPTP test plan 18.1), where stock ptp4l
+    dropped asCapable for about 3 s, and a second response after the
+    first one's follow-up no longer faults the port for 16 s.
+  * Depends on linuxptp-statusbar (>= 1).
+
+ -- Jeff Koftinoff <jeff.koftinoff@statusbar.com>  Tue, 08 Dec 2026 12:00:00 +0000
+
 linuxptp4avb (0.4.6) trixie; urgency=medium
 
   * gPTP-AVB.cfg: ptp_minor_version 0. Milan v1.3 4.2.6 names IEEE

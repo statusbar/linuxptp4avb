@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Build the linuxptp4avb .deb inside a container.
+# Build the linuxptp4avb .deb and the statusbar variant of Debian's
+# linuxptp .deb inside a container.
 #
-# Pure debhelper build (Architecture: all), so cross-arch is mostly a
-# formality — but the cross-arch + bind-mount probes are kept identical
-# to the statusbar-* per-package scripts so this slots into the same
-# workflow. Writes to the shared output directory (DEB_OUTPUT, default
-# <export-root>/deb-output).
+# linuxptp4avb is a pure debhelper build (Architecture: all). The linuxptp
+# variant (linuxptp/build.sh) is compiled for TARGET_PLATFORM. The
+# cross-arch + bind-mount probes are kept identical to the statusbar-*
+# per-package scripts so this slots into the same workflow. Writes to the
+# shared output directory (DEB_OUTPUT, default <export-root>/deb-output).
 set -euo pipefail
 
 PKG="linuxptp4avb"
@@ -18,7 +19,10 @@ TREE_DIR="$(dirname "$SCRIPT_DIR")"
 EXPORT_ROOT="$(dirname "$TREE_DIR")"
 DEB_OUTPUT="${DEB_OUTPUT:-$EXPORT_ROOT/deb-output}"
 TARGET_ARCH="${TARGET_PLATFORM##*/}"
-IMAGE="linuxptp4avb-deb-builder:$DEBIAN_VERSION-$TARGET_ARCH"
+# The source package the image fetches is part of its name, so that a host
+# with an older image builds the new one.
+. "$TREE_DIR/linuxptp/variant.conf"
+IMAGE="linuxptp4avb-deb-builder:$DEBIAN_VERSION-$TARGET_ARCH-linuxptp-$DEBIAN_LINUXPTP"
 
 # Cross-arch builds (e.g. linux/arm64 on an x86_64 host) need qemu-user-static
 # registered with the kernel's binfmt_misc. Detect and explain instead of
@@ -57,6 +61,7 @@ if ! "$ENGINE" image exists "$IMAGE" >/dev/null 2>&1; then
   "$ENGINE" build -t "$IMAGE" \
     --platform "$TARGET_PLATFORM" \
     --build-arg "DEBIAN_VERSION=$DEBIAN_VERSION" \
+    --build-arg "DEBIAN_LINUXPTP=$DEBIAN_LINUXPTP" \
     -f "$TREE_DIR/Containerfile" "$TREE_DIR"
 fi
 
@@ -95,7 +100,9 @@ echo "=== building $PKG .deb (Debian $DEBIAN_VERSION) ==="
        /work/linuxptp4avb_*.buildinfo \
        /work/linuxptp4avb_*.changes \
        /debs/
+    # The statusbar variant of linuxptp, from the source package in the image.
+    /work/linuxptp4avb/linuxptp/build.sh /debs
   '
 
-echo "=== $PKG package in $DEB_OUTPUT ==="
-ls -1 "$DEB_OUTPUT"/linuxptp4avb_*.deb 2>/dev/null || true
+echo "=== $PKG packages in $DEB_OUTPUT ==="
+ls -1 "$DEB_OUTPUT"/linuxptp4avb_*.deb "$DEB_OUTPUT"/linuxptp_*.deb 2>/dev/null || true

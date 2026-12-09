@@ -9,14 +9,16 @@ Rules-Requires-Root: no
 Package: linuxptp4avb
 Architecture: all
 Depends: linuxptp (>= 4.2),
+         linuxptp-statusbar (>= 1),
          chrony,
          ${misc:Depends}
 Description: gPTP (802.1AS) profile configuration for linuxptp
  Ships a systemd service (gptp.service), a ptp4l configuration
  implementing the IEEE 802.1AS gPTP profile, and an
  /etc/default/gptp file selecting the network interface and
- step threshold. Depends on the upstream linuxptp package
- for the ptp4l binary.
+ step threshold. Depends on the statusbar variant of the linuxptp
+ package for the ptp4l binary: the profile sets options that variant
+ adds.
  .
  The PHC (/dev/ptp0) is disciplined to the local gPTP grandmaster by
  ptp4l and is used as the AVTP media timebase. CLOCK_REALTIME is left

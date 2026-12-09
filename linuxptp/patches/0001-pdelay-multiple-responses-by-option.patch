@@ -1,0 +1,205 @@
+Description: Options for peer delay requests answered more than once
+ Two port options, both off by default, so that a port can meet Avnu Milan
+ v1.3 4.2.6.2.5 and the Avnu gPTP test plan (18.1) on a link where more than
+ one port answers a peer delay request.
+ .
+ pdelay_multiple_resp_limit N raises the bad peer network fault at the Nth
+ request in a row that was answered more than once. Without it the fault
+ comes when the count exceeds allowedLostResponses, which ties the count to
+ the number of lost responses a port allows.
+ .
+ pdelay_multiple_resp_tolerated 1 lets the first response to a request
+ count and only counts any further one. Without it one doubled exchange
+ resets asCapable for about three request intervals (the peer port id is
+ marked invalid), and a second response that arrives after the follow up
+ of the first is a "rogue peer delay response", a fault of the port. A
+ response from a port other than the known peer is held back until the next
+ request: a lost response if the known peer answered too, a changed neighbor
+ if it was the only one.
+Author: Jeff Koftinoff <jeff.koftinoff@statusbar.com>
+Forwarded: no
+Last-Update: 2026-12-08
+---
+diff --git a/config.c b/config.c
+index ad675c8..52445d6 100644
+--- a/config.c
++++ b/config.c
+@@ -300,6 +300,8 @@ struct config_item config_tab[] = {
+ 	PORT_ITEM_INT("operLogPdelayReqInterval", 0, INT8_MIN, INT8_MAX),
+ 	PORT_ITEM_INT("operLogSyncInterval", 0, INT8_MIN, INT8_MAX),
+ 	PORT_ITEM_INT("path_trace_enabled", 0, 0, 1),
++	PORT_ITEM_INT("pdelay_multiple_resp_limit", 0, 0, 255),
++	PORT_ITEM_INT("pdelay_multiple_resp_tolerated", 0, 0, 1),
+ 	PORT_ITEM_INT("phc_index", -1, -1, INT_MAX),
+ 	GLOB_ITEM_DBL("pi_integral_const", 0.0, 0.0, DBL_MAX),
+ 	GLOB_ITEM_DBL("pi_integral_exponent", 0.4, -DBL_MAX, DBL_MAX),
+diff --git a/port.c b/port.c
+index b7fbfb1..8e0b9ae 100644
+--- a/port.c
++++ b/port.c
+@@ -691,6 +691,20 @@ static int peer_prepare_and_send(struct port *p, struct ptp_message *msg,
+ 	return 0;
+ }
+ 
++/*
++ * Tells whether the count of successive peer delay requests that were
++ * answered more than once has reached the bad peer network fault: the
++ * pdelay_multiple_resp_limit when one is configured, and otherwise one
++ * more than allowedLostResponses.
++ */
++static int port_multiple_pdr_limit(struct port *p)
++{
++	if (p->multiple_pdr_limit) {
++		return p->multiple_seq_pdr_count >= p->multiple_pdr_limit;
++	}
++	return p->multiple_seq_pdr_count > p->allowedLostResponses;
++}
++
+ int port_capable(struct port *p)
+ {
+ 	if (!port_is_ieee8021as(p)) {
+@@ -723,7 +737,7 @@ int port_capable(struct port *p)
+ 		goto not_capable;
+ 	}
+ 
+-	if (p->multiple_seq_pdr_count > p->allowedLostResponses) {
++	if (port_multiple_pdr_limit(p)) {
+ 		if (p->asCapable)
+ 			pr_debug("%s: received %d multiple sequential peer delay resp, "
+ 				"resetting asCapable", p->log_name, p->multiple_seq_pdr_count);
+@@ -1522,6 +1536,16 @@ static int port_pdelay_request(struct port *p)
+ 	struct ptp_message *msg;
+ 	int err;
+ 
++	/*
++	 * A response from a port other than the known peer was held back.
++	 * If it was the only response, the neighbor has changed.
++	 */
++	if (p->pdr_stranger && !p->multiple_pdr_detected) {
++		pr_err("%s: the peer port id has changed", p->log_name);
++		p->peer_portid_valid = 0;
++	}
++	p->pdr_stranger = 0;
++
+ 	/* If multiple pdelay resp were not detected the counter can be reset */
+ 	if (!p->multiple_pdr_detected) {
+ 		p->multiple_seq_pdr_count = 0;
+@@ -1889,6 +1913,7 @@ int port_initialize(struct port *p)
+ 
+ 	p->multiple_seq_pdr_count  = 0;
+ 	p->multiple_pdr_detected   = 0;
++	p->pdr_stranger            = 0;
+ 	p->last_fault_type         = FT_UNSPECIFIED;
+ 	p->logMinDelayReqInterval  = config_get_int(cfg, p->name, "logMinDelayReqInterval");
+ 	p->peerMeanPathDelay       = 0;
+@@ -2394,6 +2419,10 @@ static void port_peer_delay(struct port *p)
+ 	if (!rsp)
+ 		return;
+ 
++	/* A response from an unexpected port is judged at the next request. */
++	if (p->pdr_stranger)
++		return;
++
+ 	if (!pid_eq(&rsp->pdelay_resp.requestingPortIdentity, &p->portIdentity))
+ 		return;
+ 
+@@ -2468,10 +2497,18 @@ int process_pdelay_resp(struct port *p, struct ptp_message *m)
+                         p->multiple_pdr_detected = 1;
+                         p->multiple_seq_pdr_count++;
+                 }
+-                if (p->multiple_seq_pdr_count > p->allowedLostResponses) {
++                if (port_multiple_pdr_limit(p)) {
+                         p->last_fault_type = FT_BAD_PEER_NETWORK;
+                         return -1;
+                 }
++		if (p->multiple_pdr_tolerated) {
++			/*
++			 * The first response is the one that counts. Any
++			 * further one, also one that comes after the
++			 * exchange is complete, is only counted above.
++			 */
++			return 0;
++		}
+         }
+ 
+ 	if (!p->peer_delay_req) {
+@@ -2479,6 +2516,20 @@ int process_pdelay_resp(struct port *p, struct ptp_message *m)
+ 		return -1;
+ 	}
+ 	if (p->peer_portid_valid) {
++		if (p->multiple_pdr_tolerated &&
++		    !pid_eq(&p->peer_portid, &m->header.sourcePortIdentity)) {
++			/*
++			 * Either the neighbor has changed or a second port
++			 * answers on this link, and one response cannot
++			 * tell which. Hold it back, measure nothing, and
++			 * let the next request judge: the exchange is a
++			 * lost response when the known peer answers too.
++			 */
++			p->pdr_stranger = 1;
++			msg_get(m);
++			p->peer_delay_resp = m;
++			return 0;
++		}
+ 		if (!pid_eq(&p->peer_portid, &m->header.sourcePortIdentity)) {
+ 			pr_err("%s: received pdelay_resp msg with "
+ 				"unexpected peer port id %s",
+@@ -3403,6 +3454,10 @@ struct port *port_open(const char *phc_device,
+ 		config_get_int(cfg, p->name, "power_profile.2017.totalTimeInaccuracy");
+ 	p->slave_event_monitor = clock_slave_monitor(clock);
+ 	p->allowedLostResponses = config_get_int(cfg, p->name, "allowedLostResponses");
++	p->multiple_pdr_limit =
++		config_get_int(cfg, p->name, "pdelay_multiple_resp_limit");
++	p->multiple_pdr_tolerated =
++		config_get_int(cfg, p->name, "pdelay_multiple_resp_tolerated");
+ 
+ 	if (!port_is_uds(p) && unicast_client_initialize(p)) {
+ 		goto err_transport;
+diff --git a/port_private.h b/port_private.h
+index 1072ad6..43a74f8 100644
+--- a/port_private.h
++++ b/port_private.h
+@@ -98,6 +98,9 @@ struct port {
+ 	unsigned int pdr_missing;
+ 	unsigned int multiple_seq_pdr_count;
+ 	unsigned int multiple_pdr_detected;
++	unsigned int multiple_pdr_limit;
++	int multiple_pdr_tolerated;
++	int pdr_stranger;
+ 	enum port_state (*state_machine)(enum port_state state,
+ 					 enum fsm_event event, int mdiff);
+ 	int bmca;
+diff --git a/ptp4l.8 b/ptp4l.8
+index 4cb9adb..4bf7944 100644
+--- a/ptp4l.8
++++ b/ptp4l.8
+@@ -351,6 +351,29 @@ two in seconds, and default value is 0 (1 second).
+ Enable the mechanism used to trace the route of the Announce messages.
+ The default is 0 (disabled).
+ 
++.TP
++.B pdelay_multiple_resp_limit
++The number of peer delay requests in a row, each answered by more than one
++peer delay response, at which the port raises the bad peer network fault and
++stays disabled for
++.B fault_badpeernet_interval
++seconds. Avnu Milan asks for three and five minutes.
++The default is 0, which raises the fault when the count exceeds
++.B allowedLostResponses.
++
++.TP
++.B pdelay_multiple_resp_tolerated
++With 1, the first peer delay response to a request is the one that counts.
++A further response is counted towards the bad peer network fault and
++otherwise ignored, also when it arrives after the follow up of the first, and
++the port stays asCapable until that fault or until too many responses are
++lost. A response from a port other than the known peer is held back: when the
++known peer answers the same request the exchange is a lost response, and when
++no other response comes the neighbor has changed.
++With 0, a response from another port resets asCapable at once, and a response
++that arrives after its exchange is complete is a fault of the port.
++The default is 0.
++
+ .TP
+ .B phc_index
+ Specifies the index of the PHC to be used for synchronization with hardware

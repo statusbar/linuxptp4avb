@@ -12,13 +12,16 @@ It ships `gptp.service`, the profile `/etc/linuxptp/gPTP-AVB.cfg`,
   as Milan v1.3 4.2.6.2.5 asks, or until the link toggles.
 - The port presents itself as an IEEE 802.1AS-2011 device, the edition
   Milan v1.3 names.
+- The tree also builds a variant of Debian's `linuxptp` package: Debian's
+  source with patches that add ptp4l options the profile sets. It installs
+  in place of Debian's package. See [The linuxptp variant](#the-linuxptp-variant).
 - ptp4l steers only the network card's clock (the PHC). The system clock is
   left to the NTP daemon this package depends on (chrony), and no phc2sys
   runs.
 
-Build with `./build.sh` on Debian, or with `scripts/container-build.sh`
-under podman. Install with
-`sudo apt install ./deb-output/linuxptp4avb_<ver>_all.deb`.
+Build with `scripts/container-build.sh` under podman, or with `./build.sh`
+and `linuxptp/build.sh` on Debian. Install both packages with one
+`sudo apt install ./deb-output/linuxptp_<ver>_<arch>.deb ./deb-output/linuxptp4avb_<ver>_all.deb`.
 
 Read next: [Configure](#configure), [Migration](#migration).
 
@@ -77,21 +80,27 @@ still takes the port as asCapable on domain 0 (802.1AS-2020 11.2.2).
 
 ### Lost and multiple Pdelay responses
 
-ptp4l acts when a count exceeds `allowedLostResponses`, and it uses that
-one option for two counts. The profile sets 2:
+asCapable drops at the third Pdelay_Req in a row without a valid response
+(`allowedLostResponses 2`; ptp4l acts when the count exceeds the value).
+Late responses, inside the request interval, are not lost.
 
-- asCapable drops at the third Pdelay_Req in a row without a valid
-  response. Late responses, inside the request interval, are not lost.
-- At the third Pdelay_Req in a row answered by more than one port, ptp4l
-  faults the port and sends nothing for `fault_badpeernet_interval`, 300 s
-  here, or until the link toggles (Milan v1.3 4.2.6.2.5).
+On a link where more than one port answers a Pdelay_Req, Milan v1.3
+4.2.6.2.5 has the port stop sending Pdelay_Req after three such requests in
+a row, for 5 minutes or until the link toggles. Three settings give that:
 
-Two things ptp4l 4.2 does that no option changes: one such doubled
-exchange costs asCapable for about 3 s, and a second response that arrives
-after the first one's follow-up faults the port at once for 16 s
-(`fault_reset_interval`).
+- `pdelay_multiple_resp_limit 3`: at the third such request ptp4l raises
+  its bad-peer-network fault.
+- `fault_badpeernet_interval 300`: the faulted port sends nothing for
+  300 s. A link down and up starts it again sooner.
+- `pdelay_multiple_resp_tolerated 1`: until the third, the port stays
+  asCapable. The first response to a request is the one that counts and a
+  further one is only counted, also when it comes after the first one's
+  follow-up.
 
-Both options need linuxptp 4.2, which the package depends on.
+The first and third are options of [the linuxptp variant](#the-linuxptp-variant).
+Stock ptp4l 4.2 ties the count to `allowedLostResponses`, drops asCapable
+for about 3 s at one doubled exchange, and faults the port for 16 s at a
+second response that arrives after the first one's follow-up.
 
 ### Why gptp.service starts after network.target
 
@@ -115,18 +124,21 @@ There is **no** `phc2sys-gptp.service` — it was removed in 0.3.0. The package'
 `postinst` actively stops/disables any leftover `phc2sys-gptp.service` from
 versions ≤ 0.2.0 so it can't fight chrony for `CLOCK_REALTIME`.
 
-`Depends:` `linuxptp` (the `ptp4l` binary) and `chrony` (disciplines
-`CLOCK_REALTIME` from GPS).
+`Depends:` `linuxptp` 4.2 or later (the `ptp4l` binary), `linuxptp-statusbar`
+(which only [the linuxptp variant](#the-linuxptp-variant) provides) and
+`chrony` (disciplines `CLOCK_REALTIME` from GPS).
 
 ## Install
 
 On a Debian Trixie (or compatible) host:
 
-    sudo apt install ./deb-output/linuxptp4avb_<ver>_all.deb
+    sudo apt install ./deb-output/linuxptp_<ver>_<arch>.deb \
+                     ./deb-output/linuxptp4avb_<ver>_all.deb
 
 This automatically:
 
-- pulls in `linuxptp` and `chrony` as dependencies,
+- replaces Debian's `linuxptp`, if installed, with the variant,
+- pulls in `chrony` as a dependency,
 - enables and starts `gptp.service`.
 
 The result: `ptp4l` locks the PHC to the gPTP grandmaster on the network, or
@@ -193,20 +205,59 @@ other's Pdelay and both fault.
 
 The NIC needs hardware timestamps and a PHC, as `PTP_INTERFACE`'s does.
 
+## The linuxptp variant
+
+Two things Milan and the Avnu gPTP test plan ask of a port cannot be had
+from ptp4l 4.2 by configuration (see
+[Lost and multiple Pdelay responses](#lost-and-multiple-pdelay-responses)).
+`linuxptp/patches` adds them as port options, each off by default, so a
+ptp4l run without them in its configuration behaves as Debian's does.
+
+| Option | Default | With it set |
+|---|---|---|
+| `pdelay_multiple_resp_limit N` | 0 | the bad-peer-network fault comes at the Nth Pdelay_Req in a row answered more than once; with 0 it comes when the count exceeds `allowedLostResponses` |
+| `pdelay_multiple_resp_tolerated 1` | 0 | the first response to a request counts and a further one is only counted; a response from a port other than the known peer is held back until the next request, and is a lost response if the known peer answered too, a changed neighbour if it was alone |
+
+`linuxptp/build.sh` builds the package from Debian's own source package:
+
+- The source is `linuxptp` at the version in `linuxptp/variant.conf`
+  (4.2-1), fetched with `apt-get source`.
+- Each file of `linuxptp/patches` becomes a quilt patch of that package.
+- The version gets a local suffix: 4.2-1 becomes `4.2-1+statusbar1`. That
+  sorts above Debian's builds and stable updates of 4.2-1 and below 4.2-2.
+- The control file gets `Provides: linuxptp-statusbar (= 1)`.
+
+The binary package is still named `linuxptp`. Whatever depends on
+`linuxptp`, with or without a version, is satisfied by it, and it takes
+the place of Debian's package on install. linuxptp4avb depends on
+`linuxptp-statusbar`, so apt will not put Debian's package back under a
+profile it cannot read: ptp4l refuses a configuration with an option it
+does not know.
+
+When Debian moves to a new linuxptp, set `DEBIAN_LINUXPTP` in
+`linuxptp/variant.conf`, refresh the patches against the new source and
+rebuild. When a patch adds an option the profile comes to use, raise
+`VARIANT` and the dependency in `debian/control` together.
+
+The patches are under linuxptp's licence, GPL-2.0-or-later, as this tree is.
+
 ## Build
 
-On Debian/Ubuntu with `build-essential debhelper devscripts lintian` installed:
+On Debian/Ubuntu with `build-essential debhelper dh-exec devscripts lintian`
+installed, and a `deb-src` entry in the apt sources:
 
     ./build.sh
+    linuxptp/build.sh
 
-The `.deb` lands in `deb-output/`.
+The `.deb` files land in `deb-output/`.
 
 If you're not on a Debian host, build in a container:
 
     scripts/container-build.sh
 
-It builds a Debian builder image from `Containerfile` (once), mounts the
-tree read-only, runs `dpkg-buildpackage`, and puts the `.deb`, `.buildinfo`
+It builds a Debian builder image from `Containerfile` (once), which also
+fetches Debian's linuxptp source. It mounts the tree read-only, builds
+linuxptp4avb and the linuxptp variant, and puts each `.deb`, `.buildinfo`
 and `.changes` in `DEB_OUTPUT`, by default `deb-output/` in the directory
 above this tree (the umbrella's `deb-output/` in an umbrella checkout; the
 umbrella's `container-build.sh` runs this script). Environment variables:
@@ -216,10 +267,10 @@ umbrella's `container-build.sh` runs this script). Environment variables:
 | `CONTAINER_ENGINE` | `podman` | container engine to run |
 | `DEBIAN_VERSION` | `trixie` | Debian release of the builder image |
 | `TARGET_PLATFORM` | `linux/arm64` | container platform; another architecture needs qemu-user-static registered |
-| `DEB_OUTPUT` | `<parent>/deb-output` | where the package lands |
+| `DEB_OUTPUT` | `<parent>/deb-output` | where the packages land |
 
-The package is `Architecture: all`, so the platform only picks the builder
-image.
+linuxptp4avb is `Architecture: all`. The linuxptp variant is compiled for
+the target platform.
 
 Or do it by hand in a throwaway Trixie container:
 
@@ -227,6 +278,8 @@ Or do it by hand in a throwaway Trixie container:
         apt-get update -qq &&
         apt-get install -y -qq build-essential debhelper devscripts lintian &&
         ./build.sh'
+
+That builds linuxptp4avb alone.
 
 ## License
 
