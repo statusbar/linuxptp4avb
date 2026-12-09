@@ -1,0 +1,9 @@
+# The image the gPTP bench runs in (bench/run.sh): Debian's ptp4l, Python for
+# the test station and iproute2 for the veth pair. The statusbar variant of
+# linuxptp is installed over Debian's at the start of a run.
+ARG DEBIAN_VERSION=trixie
+FROM docker.io/library/debian:${DEBIAN_VERSION}
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    linuxptp python3 iproute2 \
+    && rm -rf /var/lib/apt/lists/*

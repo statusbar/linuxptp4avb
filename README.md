@@ -15,6 +15,8 @@ It ships `gptp.service`, the profile `/etc/linuxptp/gPTP-AVB.cfg`,
 - The tree also builds a variant of Debian's `linuxptp` package: Debian's
   source with patches that add ptp4l options the profile sets. It installs
   in place of Debian's package. See [The linuxptp variant](#the-linuxptp-variant).
+- `bench/run.sh` tests the profile's Pdelay and grandmaster behaviour on a
+  veth pair, in a container. See [Bench](#bench).
 - ptp4l steers only the network card's clock (the PHC). The system clock is
   left to the NTP daemon this package depends on (chrony), and no phc2sys
   runs.
@@ -250,6 +252,44 @@ rebuild. When a patch adds an option the profile comes to use, raise
 `VARIANT` and the dependency in `debian/control` together.
 
 The patches are under linuxptp's licence, GPL-2.0-or-later, as this tree is.
+
+## Bench
+
+`bench/run.sh` tests what the profile asks of ptp4l, with no hardware. In a
+container it makes a veth pair, runs ptp4l with the profile and software
+timestamps on one end, and runs a test station (`bench/pdelay_bench.py`) on
+the other. The station answers Pdelay as a link partner would and, on
+demand, loses, spoils, delays or doubles the responses, or plays a
+grandmaster one hop away. It records what the port sends and judges it.
+Nothing touches the host's network or clocks.
+
+    scripts/container-build.sh      # the linuxptp variant, once
+    bench/run.sh                    # all groups, about 13 minutes
+    bench/run.sh gm lost            # some groups
+    bench/run.sh --stock            # Debian's ptp4l, for comparison
+
+The variant package must be for the host's architecture
+(`TARGET_PLATFORM=linux/amd64 scripts/container-build.sh` on an x86 host).
+Results and ptp4l's logs go to `bench/out/`. The exit status is 0 when
+every case passed.
+
+| Group | Cases | After |
+|---|---|---|
+| `lost` | Announce goes on through 1 and 2 responses in a row that are lost, lack their follow-up or name the wrong requesting clock, and stops at 3; responses 400 ms late never stop it | Avnu gPTP test plan 15.3, 15.4 part A; Milan v1.3 4.2.6.2.6 |
+| `gm` | a grandmaster with priority1 200 is taken, at clock class 248 and at 255 | IEEE 802.1AS BMCA |
+| `multi` | Announce goes on through 1 and 2 requests answered twice, in four orders of the responses and the follow-up; Pdelay_Req ceases at the third, stays off 5 minutes, and resumes at a link toggle; the same response twice counts; a changed neighbour is taken | Avnu gPTP test plan 15.7 part A, 18.1; Milan v1.3 4.2.6.2.5 |
+
+Every run also checks that the port's messages carry the header of an IEEE
+802.1AS-2011 device.
+
+With `--stock` the profile is run without the options only the variant
+knows. Debian's ptp4l 4.2 then fails the clock class 255 case and the
+one-and-two-doubled cases of `multi`, and passes the rest. That is the
+difference the patches make.
+
+The bench proves ptp4l's logic. It says nothing about timing: the
+timestamps are software ones, and the neighbour delay threshold is lifted
+for the run.
 
 ## Build
 
