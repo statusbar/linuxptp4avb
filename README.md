@@ -66,6 +66,13 @@ than 60 octets unless it is patched; the statusbar rtkernel variant
 `6.12.90-nohzfull-rt+` carries the patch. On an unpatched kernel ptp4l
 faults as grandmaster ("send sync failed").
 
+The profile sets `clock_class_threshold 255`. ptp4l ignores an Announce
+whose grandmaster clock class is above that threshold, 248 by default,
+before its BMCA compares anything, and IEEE 802.1AS has no such limit: a
+grandmaster with a better priority1 is selected whatever its clock class.
+Stock ptp4l refuses a value above 248;
+[the linuxptp variant](#the-linuxptp-variant) takes it.
+
 `neighborPropDelayThresh` is 900 ns (Milan sets 800 ns on copper). The Pi 5
 links measure 242 to 326 ns.
 
@@ -207,15 +214,17 @@ The NIC needs hardware timestamps and a PHC, as `PTP_INTERFACE`'s does.
 
 ## The linuxptp variant
 
-Two things Milan and the Avnu gPTP test plan ask of a port cannot be had
-from ptp4l 4.2 by configuration (see
-[Lost and multiple Pdelay responses](#lost-and-multiple-pdelay-responses)).
-`linuxptp/patches` adds them as port options, each off by default, so a
-ptp4l run without them in its configuration behaves as Debian's does.
+Some things Milan, IEEE 802.1AS and the Avnu gPTP test plan ask of a port
+cannot be had from ptp4l 4.2 by configuration (see
+[Lost and multiple Pdelay responses](#lost-and-multiple-pdelay-responses)
+and [Grandmaster capable](#grandmaster-capable)). `linuxptp/patches` adds
+them as options, each off by default, so a ptp4l run without them in its
+configuration behaves as Debian's does.
 
 | Option | Default | With it set |
 |---|---|---|
 | `pdelay_multiple_resp_limit N` | 0 | the bad-peer-network fault comes at the Nth Pdelay_Req in a row answered more than once; with 0 it comes when the count exceeds `allowedLostResponses` |
+| `clock_class_threshold` up to 255 | 248 | stock ptp4l refuses a value above 248; with 255 no Announce is ignored for its grandmaster's clock class |
 | `pdelay_multiple_resp_tolerated 1` | 0 | the first response to a request counts and a further one is only counted; a response from a port other than the known peer is held back until the next request, and is a lost response if the known peer answered too, a changed neighbour if it was alone |
 
 `linuxptp/build.sh` builds the package from Debian's own source package:
@@ -223,9 +232,10 @@ ptp4l run without them in its configuration behaves as Debian's does.
 - The source is `linuxptp` at the version in `linuxptp/variant.conf`
   (4.2-1), fetched with `apt-get source`.
 - Each file of `linuxptp/patches` becomes a quilt patch of that package.
-- The version gets a local suffix: 4.2-1 becomes `4.2-1+statusbar1`. That
-  sorts above Debian's builds and stable updates of 4.2-1 and below 4.2-2.
-- The control file gets `Provides: linuxptp-statusbar (= 1)`.
+- The version gets a local suffix, with the `VARIANT` number of
+  `linuxptp/variant.conf`: 4.2-1 becomes `4.2-1+statusbar2`. That sorts
+  above Debian's builds and stable updates of 4.2-1 and below 4.2-2.
+- The control file gets `Provides: linuxptp-statusbar (= 2)`.
 
 The binary package is still named `linuxptp`. Whatever depends on
 `linuxptp`, with or without a version, is satisfied by it, and it takes

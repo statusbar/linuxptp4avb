@@ -1,3 +1,16 @@
+linuxptp4avb (0.4.8) trixie; urgency=medium
+
+  * linuxptp variant 4.2-1+statusbar2, linuxptp-statusbar (= 2): the
+    clock_class_threshold option may be set up to 255. Stock ptp4l
+    refuses a value above its default of 248.
+  * gPTP-AVB.cfg: clock_class_threshold 255. ptp4l ignored an Announce
+    whose grandmaster clock class was above 248 before its BMCA compared
+    it, so a grandmaster with a better priority1 and clock class 255
+    was never selected. IEEE 802.1AS has no such limit.
+  * Depends on linuxptp-statusbar (>= 2).
+
+ -- Jeff Koftinoff <jeff.koftinoff@statusbar.com>  Tue, 08 Dec 2026 18:00:00 +0000
+
 linuxptp4avb (0.4.7) trixie; urgency=medium
 
   * linuxptp/: the tree builds a variant of Debian's linuxptp package,

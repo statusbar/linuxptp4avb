@@ -1,0 +1,44 @@
+Description: clock_class_threshold may be set up to 255
+ ptp4l ignores an Announce message whose grandmaster clock class is above
+ clock_class_threshold, before the best master clock algorithm compares it,
+ and the option could not be set above its default of 248. IEEE 802.1AS
+ puts no limit on a grandmaster's clock class: a grandmaster with a better
+ priority1 and clock class 255, as a conformance tester simulates one, is
+ the one to select. The default stays 248; the range now ends at 255, at
+ which no Announce message is ignored for its clock class.
+Author: Jeff Koftinoff <jeff.koftinoff@statusbar.com>
+Forwarded: no
+Last-Update: 2026-12-08
+---
+diff --git a/config.c b/config.c
+index 52445d6..eba91ea 100644
+--- a/config.c
++++ b/config.c
+@@ -246,7 +246,7 @@ struct config_item config_tab[] = {
+ 	GLOB_ITEM_INT("clockAccuracy", 0xfe, 0, UINT8_MAX),
+ 	GLOB_ITEM_INT("clockClass", 248, 0, UINT8_MAX),
+ 	GLOB_ITEM_STR("clockIdentity", "000000.0000.000000"),
+-	GLOB_ITEM_INT("clock_class_threshold", CLOCK_CLASS_THRESHOLD_DEFAULT, 6, CLOCK_CLASS_THRESHOLD_DEFAULT),
++	GLOB_ITEM_INT("clock_class_threshold", CLOCK_CLASS_THRESHOLD_DEFAULT, 6, UINT8_MAX),
+ 	GLOB_ITEM_ENU("clock_servo", CLOCK_SERVO_PI, clock_servo_enu),
+ 	GLOB_ITEM_ENU("clock_type", CLOCK_TYPE_ORDINARY, clock_type_enu),
+ 	GLOB_ITEM_ENU("dataset_comparison", DS_CMP_IEEE1588, dataset_comp_enu),
+diff --git a/ptp4l.8 b/ptp4l.8
+index 4bf7944..608d5a2 100644
+--- a/ptp4l.8
++++ b/ptp4l.8
+@@ -549,8 +549,12 @@ The default is 248.
+ .TP
+ .B clock_class_threshold
+ The maximum clock class value from master, acceptible to sub-ordinate
+-clock beyond which it moves out of lock state.
+-The default value is 248.
++clock beyond which it moves out of lock state. An Announce message with a
++greater clock class is ignored before the best master clock algorithm
++compares it. With 255 no Announce message is ignored for its clock class,
++which is what IEEE 802.1AS asks: its algorithm puts no limit on the clock
++class of a grandmaster.
++The default value is 248. The range is 6 through 255.
+ 
+ .TP
+ .B clockIdentity
