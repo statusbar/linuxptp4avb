@@ -8,7 +8,7 @@ Rules-Requires-Root: no
 
 Package: linuxptp4avb
 Architecture: all
-Depends: linuxptp,
+Depends: linuxptp (>= 4.2),
          chrony,
          ${misc:Depends}
 Description: gPTP (802.1AS) profile configuration for linuxptp

@@ -10,6 +10,8 @@ It ships `gptp.service`, the profile `/etc/linuxptp/gPTP-AVB.cfg`,
 - A link where more than one gPTP port answers Pdelay (a second ptp4l on
   the interface, say) silences this node's Pdelay requests for 5 minutes,
   as Milan v1.3 4.2.6.2.5 asks, or until the link toggles.
+- The port presents itself as an IEEE 802.1AS-2011 device, the edition
+  Milan v1.3 names.
 - ptp4l steers only the network card's clock (the PHC). The system clock is
   left to the NTP daemon this package depends on (chrony), and no phc2sys
   runs.
@@ -63,6 +65,33 @@ faults as grandmaster ("send sync failed").
 
 `neighborPropDelayThresh` is 900 ns (Milan sets 800 ns on copper). The Pi 5
 links measure 242 to 326 ns.
+
+### An 802.1AS-2011 port
+
+Milan v1.3 (4.2.6) names IEEE 802.1AS-2011 with Cor1-2013 and Cor2-2015.
+ptp4l 4 marks its messages minorVersionPTP 1 by default, as an
+802.1AS-2020 device does, yet it has no Signaling message with the
+gPTP-capable TLV and keeps the 2011 defaults. The profile sets
+`ptp_minor_version 0`, so the header is a 2011 device's. A 2020 neighbour
+still takes the port as asCapable on domain 0 (802.1AS-2020 11.2.2).
+
+### Lost and multiple Pdelay responses
+
+ptp4l acts when a count exceeds `allowedLostResponses`, and it uses that
+one option for two counts. The profile sets 2:
+
+- asCapable drops at the third Pdelay_Req in a row without a valid
+  response. Late responses, inside the request interval, are not lost.
+- At the third Pdelay_Req in a row answered by more than one port, ptp4l
+  faults the port and sends nothing for `fault_badpeernet_interval`, 300 s
+  here, or until the link toggles (Milan v1.3 4.2.6.2.5).
+
+Two things ptp4l 4.2 does that no option changes: one such doubled
+exchange costs asCapable for about 3 s, and a second response that arrives
+after the first one's follow-up faults the port at once for 16 s
+(`fault_reset_interval`).
+
+Both options need linuxptp 4.2, which the package depends on.
 
 ### Why gptp.service starts after network.target
 

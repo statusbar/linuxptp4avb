@@ -1,3 +1,19 @@
+linuxptp4avb (0.4.6) trixie; urgency=medium
+
+  * gPTP-AVB.cfg: ptp_minor_version 0. Milan v1.3 4.2.6 names IEEE
+    802.1AS-2011 with its two corrigenda. ptp4l marked its messages
+    minorVersionPTP 1, as an 802.1AS-2020 device does, without the
+    Signaling message and the defaults 2020 adds; a gPTP tester held it
+    to them. The header is now a 2011 device's.
+  * gPTP-AVB.cfg: allowedLostResponses 2. ptp4l acts when a count
+    exceeds this value. Pdelay requests now cease at the third request
+    in a row answered more than once (Milan v1.3 4.2.6.2.5), where the
+    default of 3 made it the fourth, and asCapable drops at the third
+    Pdelay request in a row without a valid response.
+  * Depends on linuxptp 4.2 or later, the first to know both options.
+
+ -- Jeff Koftinoff <jeff.koftinoff@statusbar.com>  Tue, 08 Dec 2026 00:00:00 +0000
+
 linuxptp4avb (0.4.5) trixie; urgency=medium
 
   * gPTP-AVB.cfg: fault_badpeernet_interval 300 (Milan v1.3 4.2.6.2.5).
