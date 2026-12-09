@@ -24,7 +24,7 @@ index 52445d6..eba91ea 100644
  	GLOB_ITEM_ENU("clock_type", CLOCK_TYPE_ORDINARY, clock_type_enu),
  	GLOB_ITEM_ENU("dataset_comparison", DS_CMP_IEEE1588, dataset_comp_enu),
 diff --git a/ptp4l.8 b/ptp4l.8
-index 4bf7944..608d5a2 100644
+index b126ead..d8607eb 100644
 --- a/ptp4l.8
 +++ b/ptp4l.8
 @@ -549,8 +549,12 @@ The default is 248.

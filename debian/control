@@ -9,7 +9,7 @@ Rules-Requires-Root: no
 Package: linuxptp4avb
 Architecture: all
 Depends: linuxptp (>= 4.2),
-         linuxptp-statusbar (>= 2),
+         linuxptp-statusbar (>= 3),
          chrony,
          ${misc:Depends}
 Description: gPTP (802.1AS) profile configuration for linuxptp

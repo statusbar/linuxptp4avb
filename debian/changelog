@@ -1,3 +1,16 @@
+linuxptp4avb (0.4.9) trixie; urgency=medium
+
+  * linuxptp variant 4.2-1+statusbar3, linuxptp-statusbar (= 3). With
+    pdelay_multiple_resp_tolerated 1, a Pdelay response that was held
+    back was discarded when the port cleared its pending Pdelay
+    messages (entering UNCALIBRATED, or disabled), but the next request
+    still judged it and marked the peer port id invalid. The mark of a
+    held back response is now cleared with the messages.
+  * ptp4l.8: the full stop after allowedLostResponses is no longer bold.
+  * Depends on linuxptp-statusbar (>= 3).
+
+ -- Jeff Koftinoff <jeff.koftinoff@statusbar.com>  Wed, 09 Dec 2026 05:40:00 +0000
+
 linuxptp4avb (0.4.8) trixie; urgency=medium
 
   * linuxptp variant 4.2-1+statusbar2, linuxptp-statusbar (= 2): the

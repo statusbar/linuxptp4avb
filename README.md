@@ -235,9 +235,9 @@ configuration behaves as Debian's does.
   (4.2-1), fetched with `apt-get source`.
 - Each file of `linuxptp/patches` becomes a quilt patch of that package.
 - The version gets a local suffix, with the `VARIANT` number of
-  `linuxptp/variant.conf`: 4.2-1 becomes `4.2-1+statusbar2`. That sorts
+  `linuxptp/variant.conf`: 4.2-1 becomes `4.2-1+statusbar3`. That sorts
   above Debian's builds and stable updates of 4.2-1 and below 4.2-2.
-- The control file gets `Provides: linuxptp-statusbar (= 2)`.
+- The control file gets `Provides: linuxptp-statusbar (= 3)`.
 
 The binary package is still named `linuxptp`. Whatever depends on
 `linuxptp`, with or without a version, is satisfied by it, and it takes
