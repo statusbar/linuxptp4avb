@@ -24,7 +24,7 @@ TREE_DIR="$(dirname "$SCRIPT_DIR")"
 ENGINE="${CONTAINER_ENGINE:-podman}"
 DEBIAN_VERSION="${DEBIAN_VERSION:-trixie}"
 DEB_OUTPUT="${DEB_OUTPUT:-$(dirname "$TREE_DIR")/deb-output}"
-IMAGE="linuxptp4avb-bench:$DEBIAN_VERSION"
+IMAGE="localhost/linuxptp4avb-bench:$DEBIAN_VERSION"
 
 STOCK=0; DEB=""; CFG="$TREE_DIR/src/gPTP-AVB.cfg"; OUT="$SCRIPT_DIR/out"; AFTER=valid; GROUPS_WANTED=""
 while [ $# -gt 0 ]; do

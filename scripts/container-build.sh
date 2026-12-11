@@ -22,7 +22,10 @@ TARGET_ARCH="${TARGET_PLATFORM##*/}"
 # The source package the image fetches is part of its name, so that a host
 # with an older image builds the new one.
 . "$TREE_DIR/linuxptp/variant.conf"
-IMAGE="linuxptp4avb-deb-builder:$DEBIAN_VERSION-$TARGET_ARCH-linuxptp-$DEBIAN_LINUXPTP"
+# Named with its registry, localhost: podman takes a name without one for a
+# short name, and with --platform on a terminal it then asks which registry
+# to pull it from, though the image is here.
+IMAGE="localhost/linuxptp4avb-deb-builder:$DEBIAN_VERSION-$TARGET_ARCH-linuxptp-$DEBIAN_LINUXPTP"
 
 # Cross-arch builds (e.g. linux/arm64 on an x86_64 host) need qemu-user-static
 # registered with the kernel's binfmt_misc. Detect and explain instead of
