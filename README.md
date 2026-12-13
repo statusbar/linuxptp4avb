@@ -120,6 +120,15 @@ out NetworkManager-wait-online: in one boot test ptp4l started 119 s after
 NetworkManager. If the interface is not there yet when ptp4l starts,
 `Restart=on-failure` (every 2 s) retries until it is.
 
+### PHY latency is not corrected
+
+`gPTP-AVB.cfg` sets neither `ingressLatency` nor `egressLatency`, and ptp4l
+takes one fixed pair for a port whatever speed the link negotiates. Against a
+100BASE-TX peer the uncorrected path delay was measured at the 900 ns limit
+on a one metre cable. [docs/PHY_LATENCY.md](docs/PHY_LATENCY.md) has the
+measurements, why the latency changes with the link speed, and what could be
+done.
+
 ## What it ships
 
 | Path | Type | Notes |
