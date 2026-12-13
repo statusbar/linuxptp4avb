@@ -319,7 +319,7 @@ fetches Debian's linuxptp source. It mounts the tree read-only, builds
 linuxptp4avb and the linuxptp variant, and puts each `.deb`, `.buildinfo`
 and `.changes` in `DEB_OUTPUT`, by default `deb-output/` in the directory
 above this tree (the umbrella's `deb-output/` in an umbrella checkout; the
-umbrella's `container-build.sh` runs this script). Environment variables:
+umbrella's `scripts/container-build.sh` runs this script). Environment variables:
 
 | Variable | Default | Meaning |
 |---|---|---|
